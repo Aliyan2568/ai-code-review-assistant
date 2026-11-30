@@ -22,7 +22,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` and fill in your values:
 
 ```env
 DATABASE_URL=postgresql+psycopg://postgres:<password>@localhost:5432/code_review
@@ -62,6 +62,16 @@ docker run --env-file .env -p 8000:8000 ai-code-review-assistant
 
 If Postgres runs on your machine (not in Docker), use `host.docker.internal` instead of `localhost` in `DATABASE_URL`.
 
+### Run with Docker Compose (app + Postgres)
+
+```bash
+docker compose up --build
+```
+
+This starts PostgreSQL and the API together. Compose sets `DATABASE_URL` to the bundled database
+(override the password with `POSTGRES_PASSWORD`); `GROQ_API_KEY` and other settings are read from `.env`.
+Data is kept in the `pgdata` volume — `docker compose down -v` deletes it.
+
 ## API
 
 | Method | Path | Description |
@@ -81,6 +91,9 @@ Example:
 curl -X POST http://localhost:8000/review \
   -H "Content-Type: application/json" \
   -d '{"code": "x = eval(input())\n", "filename": "demo.py"}'
+
+# or upload a file
+curl -X POST http://localhost:8000/review/file -F "file=@my_script.py"
 ```
 
 ## Tests

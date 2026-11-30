@@ -28,3 +28,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build Docker image
         run: docker build -t ai-code-review-assistant .
+      - name: Validate docker-compose.yml
+        run: docker compose config --quiet
