@@ -1,5 +1,7 @@
 # AI Code Review Assistant
 
+![Tests](https://github.com/Aliyan2568/ai-code-review-assistant/actions/workflows/tests.yml/badge.svg)
+
 A FastAPI service that reviews Python code for bugs, security issues, and inefficiencies.
 It combines a rule-based static analyzer (built on Python's `ast` module — code is parsed, never executed)
 with an AI review powered by Groq, and stores review history in PostgreSQL.
@@ -78,3 +80,4 @@ pytest
 ```
 
 Tests use an in-memory SQLite database and mock the Groq API, so no Postgres or API key is needed.
+They also run on every push and pull request via GitHub Actions (`.github/workflows/tests.yml`).
