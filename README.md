@@ -53,6 +53,15 @@ uvicorn app.main:app --reload
 
 Interactive API docs: http://localhost:8000/docs
 
+### Run with Docker
+
+```bash
+docker build -t ai-code-review-assistant .
+docker run --env-file .env -p 8000:8000 ai-code-review-assistant
+```
+
+If Postgres runs on your machine (not in Docker), use `host.docker.internal` instead of `localhost` in `DATABASE_URL`.
+
 ## API
 
 | Method | Path | Description |
