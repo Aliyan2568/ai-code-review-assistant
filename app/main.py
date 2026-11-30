@@ -4,8 +4,10 @@ Run with:  uvicorn app.main:app --reload
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import get_settings
@@ -16,6 +18,8 @@ from app.utils.logger import get_logger, setup_logging
 settings = get_settings()
 setup_logging(settings.log_level)
 logger = get_logger(__name__)
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 @asynccontextmanager
@@ -45,4 +49,9 @@ app.include_router(review.router)
 
 @app.get("/", tags=["Root"])
 def root():
-    return {"message": f"{settings.app_name} is running. Visit /docs for the API docs."}
+    return {"message": f"{settings.app_name} is running. Visit /ui for the web UI or /docs for the API docs."}
+
+
+@app.get("/ui", include_in_schema=False)
+def web_ui() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")

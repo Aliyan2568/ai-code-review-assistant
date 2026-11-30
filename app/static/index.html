@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Code Review Assistant</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #667085; --border: #d9dde3;
+      --accent: #2f6fde; --high: #c62828; --medium: #b26a00; --low: #2e7d32;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12151b; --panel: #1b1f27; --text: #e6e8ec; --muted: #98a2b3; --border: #2e3440;
+        --accent: #6a9cf5; --high: #ef6b6b; --medium: #e0a040; --low: #6cc070;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header { padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--panel); }
+    header h1 { margin: 0; font-size: 20px; }
+    header a { color: var(--accent); font-size: 14px; }
+    main { display: grid; grid-template-columns: 1fr 300px; gap: 16px; padding: 16px 24px; max-width: 1300px; margin: 0 auto; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 16px; } }
+    section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; min-width: 0; }
+    h2 { margin: 0 0 12px; font-size: 16px; }
+    textarea { width: 100%; min-height: 260px; font: 13px/1.45 ui-monospace, Consolas, monospace; padding: 10px;
+      border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); resize: vertical; }
+    input[type=text] { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    button { padding: 8px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .error { color: var(--high); }
+    .summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 8px; font-weight: 600; }
+    .high { color: var(--high); } .medium { color: var(--medium); } .low { color: var(--low); }
+    .ai-summary { white-space: pre-wrap; background: var(--bg); padding: 10px; border-radius: 6px; margin: 8px 0; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { font-size: 12px; font-weight: 700; text-transform: uppercase; }
+    ul.history { list-style: none; margin: 0; padding: 0; }
+    ul.history li { padding: 8px; border-bottom: 1px solid var(--border); cursor: pointer; }
+    ul.history li:hover { background: var(--bg); }
+  </style>
+</head>
+<body>
+<header>
+  <h1>AI Code Review Assistant</h1>
+  <a href="/docs">API docs</a>
+</header>
+<main>
+  <section>
+    <h2>Review Python code</h2>
+    <textarea id="code" spellcheck="false" placeholder="Paste Python code here, or choose a .py file below"></textarea>
+    <div class="row">
+      <input type="text" id="filename" placeholder="filename (optional)" maxlength="255">
+      <input type="file" id="file" accept=".py">
+    </div>
+    <div class="row">
+      <button id="review-btn">Review</button>
+      <button id="analyze-btn" class="secondary" title="Static analysis only, not saved">Quick check</button>
+      <span id="status" class="muted"></span>
+    </div>
+    <div id="result"></div>
+  </section>
+
+  <section>
+    <h2>History</h2>
+    <ul id="history" class="history"></ul>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    Object.assign(node, props);
+    for (const child of children) node.append(child);
+    return node;
+  }
+
+  async function api(path, options) {
+    const res = await fetch(path, options);
+    const body = res.status === 204 ? null : await res.json().catch(() => null);
+    if (!res.ok) {
+      const detail = body && body.detail;
+      throw new Error(typeof detail === "string" ? detail : `Request failed (${res.status})`);
+    }
+    return body;
+  }
+
+  function setBusy(busy, message = "") {
+    $("review-btn").disabled = busy;
+    $("analyze-btn").disabled = busy;
+    $("status").className = "muted";
+    $("status").textContent = message;
+  }
+
+  function showError(message) {
+    $("status").className = "error";
+    $("status").textContent = message;
+  }
+
+  function renderResult(data) {
+    const s = data.summary;
+    const parts = [
+      el("div", { className: "summary" },
+        el("span", { textContent: `${s.total} issue${s.total === 1 ? "" : "s"}` }),
+        el("span", { className: "high", textContent: `${s.high} high` }),
+        el("span", { className: "medium", textContent: `${s.medium} medium` }),
+        el("span", { className: "low", textContent: `${s.low} low` })),
+    ];
+
+    if (data.ai_status) {
+      const label = { ok: "AI review included", disabled: "AI review disabled (no API key)", failed: "AI review failed" }[data.ai_status];
+      parts.push(el("div", { className: "muted", textContent: label + (data.id ? ` · saved as #${data.id}` : "") }));
+    }
+    if (data.ai_summary) parts.push(el("div", { className: "ai-summary", textContent: data.ai_summary }));
+
+    if (data.issues.length) {
+      const tbody = el("tbody");
+      for (const i of data.issues) {
+        tbody.append(el("tr", {},
+          el("td", { textContent: i.line ?? "–" }),
+          el("td", {}, el("span", { className: `badge ${i.severity}`, textContent: i.severity })),
+          el("td", { textContent: i.category }),
+          el("td", { textContent: i.rule }),
+          el("td", { textContent: i.message }),
+          el("td", { className: "muted", textContent: i.source })));
+      }
+      const head = el("tr");
+      for (const h of ["Line", "Severity", "Category", "Rule", "Message", "Source"]) head.append(el("th", { textContent: h }));
+      parts.push(el("div", { className: "table-wrap" }, el("table", {}, el("thead", {}, head), tbody)));
+    } else {
+      parts.push(el("p", { textContent: "No issues found." }));
+    }
+    $("result").replaceChildren(...parts);
+  }
+
+  async function submit(path) {
+    const code = $("code").value;
+    if (!code.trim()) return showError("Enter some code first.");
+    setBusy(true, path === "/review" ? "Reviewing… (the AI step can take a few seconds)" : "Analyzing…");
+    try {
+      const data = await api(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, filename: $("filename").value.trim() || null }),
+      });
+      setBusy(false);
+      renderResult(data);
+      if (path === "/review") loadHistory();
+    } catch (err) {
+      setBusy(false);
+      showError(err.message);
+    }
+  }
+
+  async function loadHistory() {
+    const list = $("history");
+    try {
+      const rows = await api("/reviews?limit=20");
+      if (!rows.length) return list.replaceChildren(el("li", { className: "muted", textContent: "No reviews yet." }));
+      list.replaceChildren(...rows.map((r) => {
+        const item = el("li", {},
+          el("div", { textContent: `#${r.id} ${r.filename || "untitled"}` }),
+          el("div", { className: "muted", textContent:
+            `${new Date(r.created_at).toLocaleString()} · ${r.summary.total} issues (${r.summary.high} high)` }));
+        item.addEventListener("click", () => openReview(r.id));
+        return item;
+      }));
+    } catch (err) {
+      list.replaceChildren(el("li", { className: "error", textContent: `Could not load history: ${err.message}` }));
+    }
+  }
+
+  async function openReview(id) {
+    setBusy(true, `Loading review #${id}…`);
+    try {
+      const data = await api(`/reviews/${id}`);
+      $("code").value = data.code;
+      $("filename").value = data.filename || "";
+      setBusy(false);
+      renderResult(data);
+    } catch (err) {
+      setBusy(false);
+      showError(err.message);
+    }
+  }
+
+  $("file").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    $("code").value = await file.text();
+    $("filename").value = file.name;
+  });
+  $("review-btn").addEventListener("click", () => submit("/review"));
+  $("analyze-btn").addEventListener("click", () => submit("/analyze"));
+
+  loadHistory();
+</script>
+</body>
+</html>

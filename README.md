@@ -12,6 +12,7 @@ with an AI review powered by Groq, and stores review history in PostgreSQL.
   `== None` comparisons, hardcoded secrets, unsafe `pickle`/`yaml` deserialization,
   weak hashes (MD5/SHA-1), `requests` calls without a timeout, syntax errors
 - **AI review** via Groq (optional — static results are still returned if the AI is disabled or fails)
+- **Web UI** at `/ui` for running reviews and browsing history
 - **Review history** saved to PostgreSQL, with listing, detail, delete, and aggregate stats
 
 ## Setup
@@ -50,6 +51,8 @@ alembic current                                            # show the current re
 ```bash
 uvicorn app.main:app --reload
 ```
+
+Web UI: http://localhost:8000/ui — paste code or pick a `.py` file, run a review, and browse history.
 
 Interactive API docs: http://localhost:8000/docs
 
