@@ -8,11 +8,9 @@ WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install -r requirements.txt
-
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini .
-
 RUN useradd --create-home appuser
 USER appuser
 
