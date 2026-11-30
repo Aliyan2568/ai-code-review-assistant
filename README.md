@@ -60,6 +60,7 @@ Interactive API docs: http://localhost:8000/docs
 | GET | `/health` | API and database status |
 | POST | `/analyze` | Static analysis only (no AI, nothing saved) |
 | POST | `/review` | Static + AI review, saved to history |
+| POST | `/review/file` | Same as `/review`, but upload a `.py` file (multipart form field `file`) |
 | GET | `/reviews` | List saved reviews (`limit`, `offset`, `filename`, `min_severity`) |
 | GET | `/reviews/stats` | Totals by severity and most common rules |
 | GET | `/reviews/{id}` | Full review with code and issues |

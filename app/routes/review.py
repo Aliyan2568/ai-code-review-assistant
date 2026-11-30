@@ -4,12 +4,12 @@ If the AI step is disabled or fails, the static results are still returned.
 If saving to the database fails, the review is still returned with id=null.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.review import CodeRequest, Severity, ReviewDetail, ReviewListItem, ReviewResponse, ReviewStats, summarize
+from app.schemas.review import MAX_CODE_LENGTH, CodeRequest, Severity, ReviewDetail, ReviewListItem, ReviewResponse, ReviewStats, summarize
 from app.services import ai_reviewer, review_store
 from app.services.static_analyzer import analyze_code
 from app.utils.logger import get_logger
@@ -18,9 +18,9 @@ router = APIRouter(tags=["Review"])
 logger = get_logger(__name__)
 
 
-@router.post("/review", response_model=ReviewResponse)
-def review(request: CodeRequest, db: Session = Depends(get_db)) -> ReviewResponse:
-    static_issues = analyze_code(request.code)
+def run_review(code: str, filename: str | None, db: Session) -> ReviewResponse:
+    """Static + AI review of `code`, saved to history."""
+    static_issues = analyze_code(code)
     issues = list(static_issues)
     ai_summary = None
 
@@ -29,7 +29,7 @@ def review(request: CodeRequest, db: Session = Depends(get_db)) -> ReviewRespons
         ai_summary = "AI review skipped: fix the syntax error first."
     else:
         try:
-            ai_summary, ai_issues = ai_reviewer.review_with_ai(request.code, static_issues)
+            ai_summary, ai_issues = ai_reviewer.review_with_ai(code, static_issues)
             issues += ai_issues
             ai_status = "ok"
         except ai_reviewer.AIReviewDisabled:
@@ -43,7 +43,7 @@ def review(request: CodeRequest, db: Session = Depends(get_db)) -> ReviewRespons
     review_id = None
     try:
         saved = review_store.save_review(
-            db, code=request.code, filename=request.filename, issues=issues,
+            db, code=code, filename=filename, issues=issues,
             summary=summary, ai_status=ai_status, ai_summary=ai_summary,
         )
         review_id = saved.id
@@ -52,6 +52,34 @@ def review(request: CodeRequest, db: Session = Depends(get_db)) -> ReviewRespons
         logger.error("Could not save review: %s", exc)
 
     return ReviewResponse(id=review_id, issues=issues, summary=summary, ai_status=ai_status, ai_summary=ai_summary)
+
+
+@router.post("/review", response_model=ReviewResponse)
+def review(request: CodeRequest, db: Session = Depends(get_db)) -> ReviewResponse:
+    return run_review(request.code, request.filename, db)
+
+
+@router.post("/review/file", response_model=ReviewResponse)
+def review_file(file: UploadFile = File(..., description="A .py file"), db: Session = Depends(get_db)) -> ReviewResponse:
+    filename = (file.filename or "").strip()
+    if not filename.lower().endswith(".py"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only .py files are supported")
+
+    raw = file.file.read(MAX_CODE_LENGTH * 4 + 1)  # UTF-8 is at most 4 bytes per character
+    try:
+        code = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File must be UTF-8 encoded text")
+
+    if not code.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File is empty")
+    if len(code) > MAX_CODE_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File is larger than {MAX_CODE_LENGTH} characters",
+        )
+
+    return run_review(code, filename[:255], db)
 
 
 @router.get("/reviews", response_model=list[ReviewListItem])
