@@ -119,3 +119,37 @@ def test_swallowed_exception(exc):
 
 def test_broad_except_that_handles_error_is_fine():
     assert rules("try:\n    x = 1\nexcept Exception as e:\n    log(e)\n") == []
+
+
+ALL_RULES_SAMPLE = """
+import os, pickle, hashlib, requests, subprocess
+API_KEY = "abc"
+def f(x=[]):
+    try:
+        eval(x); exec(x)
+    except:
+        pass
+    try:
+        pass
+    except Exception:
+        pass
+    subprocess.run(x, shell=True); os.system(x); pickle.loads(x)
+    hashlib.md5(x); requests.get(x)
+    return x == None
+"""
+
+
+def test_every_reported_rule_is_registered():
+    from app.services.static_analyzer import RULES
+
+    found = set(rules(ALL_RULES_SAMPLE)) | {"syntax-error"}
+    assert found == set(RULES)
+    for issue in analyze_code(ALL_RULES_SAMPLE):
+        assert (issue.severity, issue.category) == RULES[issue.rule][:2]
+
+
+def test_rules_endpoint(client):
+    body = client.get("/rules").json()
+    names = [r["rule"] for r in body]
+    assert "os-system" in names and "syntax-error" in names
+    assert set(body[0]) == {"rule", "severity", "category", "description"}

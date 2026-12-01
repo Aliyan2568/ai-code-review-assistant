@@ -81,6 +81,7 @@ Data is kept in the `pgdata` volume — `docker compose down -v` deletes it.
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/health` | API and database status |
+| GET | `/rules` | List every static analysis rule |
 | POST | `/analyze` | Static analysis only (no AI, nothing saved) |
 | POST | `/review` | Static + AI review, saved to history |
 | POST | `/review/file` | Same as `/review`, but upload a `.py` file (multipart form field `file`) |

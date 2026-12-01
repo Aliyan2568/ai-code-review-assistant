@@ -8,6 +8,23 @@ DANGEROUS_CALLS = {"eval", "exec"}
 WEAK_HASHES = {"md5", "sha1"}
 HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "request"}
 
+# rule -> (severity, category, description); served by GET /rules.
+RULES: dict[str, tuple[str, str, str]] = {
+    "syntax-error": ("high", "syntax", "Code that cannot be parsed"),
+    "bare-except": ("medium", "bug", "'except:' with no exception type"),
+    "swallowed-exception": ("medium", "bug", "'except Exception: pass' that silently hides errors"),
+    "mutable-default": ("medium", "bug", "List/dict/set used as a default argument"),
+    "eval-usage": ("high", "security", "Call to eval()"),
+    "exec-usage": ("high", "security", "Call to exec()"),
+    "shell-true": ("high", "security", "subprocess call with shell=True"),
+    "os-system": ("high", "security", "os.system() / os.popen() shell commands"),
+    "unsafe-deserialization": ("high", "security", "pickle.load(s) or yaml.load without a Loader"),
+    "weak-hash": ("medium", "security", "hashlib MD5 or SHA-1"),
+    "request-without-timeout": ("medium", "bug", "requests call with no timeout"),
+    "none-comparison": ("low", "style", "'== None' / '!= None' instead of 'is'"),
+    "hardcoded-secret": ("high", "security", "String literal assigned to a password/secret/key/token name"),
+}
+
 
 class _Visitor(ast.NodeVisitor):
     def __init__(self) -> None:

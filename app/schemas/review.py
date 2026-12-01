@@ -86,6 +86,13 @@ class ReviewDetail(ReviewListItem):
         )
 
 
+class RuleInfo(BaseModel):
+    rule: str
+    severity: Severity
+    category: Category
+    description: str
+
+
 class RuleCount(BaseModel):
     rule: str
     count: int
