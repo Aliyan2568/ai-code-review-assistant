@@ -10,7 +10,7 @@ with an AI review powered by Groq, and stores review history in PostgreSQL.
 
 - **Static analysis**: bare `except`, mutable default arguments, `eval`/`exec`, `shell=True`,
   `== None` comparisons, hardcoded secrets, unsafe `pickle`/`yaml` deserialization,
-  weak hashes (MD5/SHA-1), `requests` calls without a timeout, syntax errors
+  weak hashes (MD5/SHA-1), `requests` calls without a timeout, `os.system`/`os.popen`, syntax errors
 - **AI review** via Groq (optional — static results are still returned if the AI is disabled or fails)
 - **Web UI** at `/ui` for running reviews and browsing history
 - **Review history** saved to PostgreSQL, with listing, detail, delete, and aggregate stats

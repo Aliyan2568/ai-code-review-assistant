@@ -101,3 +101,12 @@ def test_request_without_timeout(call):
 
 def test_request_with_timeout_is_fine():
     assert rules("requests.get(url, timeout=5)\n") == []
+
+
+@pytest.mark.parametrize("call", ["system", "popen"])
+def test_os_system(call):
+    assert rules(f"import os\nos.{call}('ls ' + path)\n") == ["os-system"]
+
+
+def test_subprocess_list_args_is_fine():
+    assert rules("import subprocess\nsubprocess.run(['ls', path])\n") == []

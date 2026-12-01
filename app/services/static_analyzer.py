@@ -47,10 +47,19 @@ class _Visitor(ast.NodeVisitor):
             if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
                 self._add(node, "high", "security", "shell-true",
                           "shell=True enables shell injection; pass a list of arguments instead.")
+        self._check_os_system(node)
         self._check_deserialization(node)
         self._check_weak_hash(node)
         self._check_request_timeout(node)
         self.generic_visit(node)
+
+    def _check_os_system(self, node: ast.Call) -> None:
+        func = node.func
+        if (isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name)
+                and func.value.id == "os" and func.attr in {"system", "popen"}):
+            self._add(node, "high", "security", "os-system",
+                      f"os.{func.attr}() runs a shell command and is open to injection; "
+                      "use subprocess.run with a list of arguments.")
 
     def _check_weak_hash(self, node: ast.Call) -> None:
         func = node.func
