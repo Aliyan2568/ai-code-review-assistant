@@ -120,3 +120,21 @@ def test_list_reviews_filter_by_min_severity(client):
 
 def test_list_reviews_rejects_bad_severity(client):
     assert client.get("/reviews", params={"min_severity": "critical"}).status_code == 422
+
+
+def test_export_review_as_markdown(client):
+    review_id = post_review(client).json()["id"]
+    response = client.get(f"/reviews/{review_id}/export")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/markdown")
+    assert f'filename="review-{review_id}.md"' in response.headers["content-disposition"]
+    text = response.text
+    assert text.startswith(f"# Code review #{review_id} — demo.py")
+    assert "Needs work." in text
+    assert "`eval-usage`" in text and "`naming`" in text
+    assert "```python\nx = eval('1')\n```" in text
+
+
+def test_export_missing_review_returns_404(client):
+    assert client.get("/reviews/999/export").status_code == 404

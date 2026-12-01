@@ -87,6 +87,7 @@ Data is kept in the `pgdata` volume — `docker compose down -v` deletes it.
 | GET | `/reviews` | List saved reviews (`limit`, `offset`, `filename`, `min_severity`) |
 | GET | `/reviews/stats` | Totals by severity and most common rules |
 | GET | `/reviews/{id}` | Full review with code and issues |
+| GET | `/reviews/{id}/export` | Download a review as a Markdown report |
 | DELETE | `/reviews/{id}` | Delete a review |
 
 Example:
