@@ -110,3 +110,12 @@ def test_os_system(call):
 
 def test_subprocess_list_args_is_fine():
     assert rules("import subprocess\nsubprocess.run(['ls', path])\n") == []
+
+
+@pytest.mark.parametrize("exc", ["Exception", "BaseException"])
+def test_swallowed_exception(exc):
+    assert rules(f"try:\n    x = 1\nexcept {exc}:\n    pass\n") == ["swallowed-exception"]
+
+
+def test_broad_except_that_handles_error_is_fine():
+    assert rules("try:\n    x = 1\nexcept Exception as e:\n    log(e)\n") == []

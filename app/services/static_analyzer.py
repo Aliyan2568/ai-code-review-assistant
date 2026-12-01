@@ -22,7 +22,14 @@ class _Visitor(ast.NodeVisitor):
         if node.type is None:
             self._add(node, "medium", "bug", "bare-except",
                       "Bare 'except:' also catches KeyboardInterrupt and SystemExit; catch a specific exception.")
+        elif self._is_broad(node.type) and all(isinstance(stmt, ast.Pass) for stmt in node.body):
+            self._add(node, "medium", "bug", "swallowed-exception",
+                      "Catching Exception and doing nothing hides real errors; handle it, log it, or narrow the type.")
         self.generic_visit(node)
+
+    @staticmethod
+    def _is_broad(exc_type: ast.expr) -> bool:
+        return isinstance(exc_type, ast.Name) and exc_type.id in {"Exception", "BaseException"}
 
     def _check_defaults(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         for default in node.args.defaults + [d for d in node.args.kw_defaults if d is not None]:
