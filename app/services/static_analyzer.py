@@ -21,6 +21,7 @@ RULES: dict[str, tuple[str, str, str]] = {
     "unsafe-deserialization": ("high", "security", "pickle.load(s) or yaml.load without a Loader"),
     "weak-hash": ("medium", "security", "hashlib MD5 or SHA-1"),
     "request-without-timeout": ("medium", "bug", "requests call with no timeout"),
+    "wildcard-import": ("low", "style", "'from module import *'"),
     "none-comparison": ("low", "style", "'== None' / '!= None' instead of 'is'"),
     "hardcoded-secret": ("high", "security", "String literal assigned to a password/secret/key/token name"),
 }
@@ -114,6 +115,12 @@ class _Visitor(ast.NodeVisitor):
         elif module == "yaml" and method == "load" and not any(kw.arg == "Loader" for kw in node.keywords):
             self._add(node, "high", "security", "unsafe-deserialization",
                       "yaml.load without a Loader is unsafe; use yaml.safe_load instead.")
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        if any(alias.name == "*" for alias in node.names):
+            self._add(node, "low", "style", "wildcard-import",
+                      f"'from {node.module or '.'} import *' hides where names come from; import them explicitly.")
+        self.generic_visit(node)
 
     def visit_Compare(self, node: ast.Compare) -> None:
         for op, comparator in zip(node.ops, node.comparators):

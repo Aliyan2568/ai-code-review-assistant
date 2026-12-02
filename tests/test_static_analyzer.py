@@ -121,7 +121,16 @@ def test_broad_except_that_handles_error_is_fine():
     assert rules("try:\n    x = 1\nexcept Exception as e:\n    log(e)\n") == []
 
 
+def test_wildcard_import():
+    assert rules("from os.path import *\n") == ["wildcard-import"]
+
+
+def test_explicit_import_is_fine():
+    assert rules("from os.path import join\n") == []
+
+
 ALL_RULES_SAMPLE = """
+from os.path import *
 import os, pickle, hashlib, requests, subprocess
 API_KEY = "abc"
 def f(x=[]):
