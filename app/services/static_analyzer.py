@@ -21,6 +21,7 @@ RULES: dict[str, tuple[str, str, str]] = {
     "unsafe-deserialization": ("high", "security", "pickle.load(s) or yaml.load without a Loader"),
     "weak-hash": ("medium", "security", "hashlib MD5 or SHA-1"),
     "request-without-timeout": ("medium", "bug", "requests call with no timeout"),
+    "debugger-call": ("medium", "bug", "Leftover breakpoint() / pdb.set_trace()"),
     "wildcard-import": ("low", "style", "'from module import *'"),
     "none-comparison": ("low", "style", "'== None' / '!= None' instead of 'is'"),
     "hardcoded-secret": ("high", "security", "String literal assigned to a password/secret/key/token name"),
@@ -73,6 +74,7 @@ class _Visitor(ast.NodeVisitor):
                 self._add(node, "high", "security", "shell-true",
                           "shell=True enables shell injection; pass a list of arguments instead.")
         self._check_os_system(node)
+        self._check_debugger(node)
         self._check_deserialization(node)
         self._check_weak_hash(node)
         self._check_request_timeout(node)
@@ -85,6 +87,15 @@ class _Visitor(ast.NodeVisitor):
             self._add(node, "high", "security", "os-system",
                       f"os.{func.attr}() runs a shell command and is open to injection; "
                       "use subprocess.run with a list of arguments.")
+
+    def _check_debugger(self, node: ast.Call) -> None:
+        func = node.func
+        is_breakpoint = isinstance(func, ast.Name) and func.id == "breakpoint"
+        is_set_trace = (isinstance(func, ast.Attribute) and func.attr == "set_trace"
+                        and isinstance(func.value, ast.Name) and func.value.id in {"pdb", "ipdb"})
+        if is_breakpoint or is_set_trace:
+            self._add(node, "medium", "bug", "debugger-call",
+                      "Debugger call left in the code will pause execution; remove it before shipping.")
 
     def _check_weak_hash(self, node: ast.Call) -> None:
         func = node.func

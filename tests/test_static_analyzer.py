@@ -129,6 +129,11 @@ def test_explicit_import_is_fine():
     assert rules("from os.path import join\n") == []
 
 
+@pytest.mark.parametrize("call", ["breakpoint()", "import pdb\npdb.set_trace()", "import ipdb\nipdb.set_trace()"])
+def test_debugger_call(call):
+    assert rules(f"{call}\n") == ["debugger-call"]
+
+
 ALL_RULES_SAMPLE = """
 from os.path import *
 import os, pickle, hashlib, requests, subprocess
@@ -143,7 +148,7 @@ def f(x=[]):
     except Exception:
         pass
     subprocess.run(x, shell=True); os.system(x); pickle.loads(x)
-    hashlib.md5(x); requests.get(x)
+    hashlib.md5(x); requests.get(x); breakpoint()
     return x == None
 """
 
