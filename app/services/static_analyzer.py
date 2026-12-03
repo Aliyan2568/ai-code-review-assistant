@@ -21,6 +21,7 @@ RULES: dict[str, tuple[str, str, str]] = {
     "unsafe-deserialization": ("high", "security", "pickle.load(s) or yaml.load without a Loader"),
     "weak-hash": ("medium", "security", "hashlib MD5 or SHA-1"),
     "request-without-timeout": ("medium", "bug", "requests call with no timeout"),
+    "ssl-verify-disabled": ("high", "security", "verify=False turns off TLS certificate checks"),
     "debugger-call": ("medium", "bug", "Leftover breakpoint() / pdb.set_trace()"),
     "wildcard-import": ("low", "style", "'from module import *'"),
     "none-comparison": ("low", "style", "'== None' / '!= None' instead of 'is'"),
@@ -73,6 +74,9 @@ class _Visitor(ast.NodeVisitor):
             if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
                 self._add(node, "high", "security", "shell-true",
                           "shell=True enables shell injection; pass a list of arguments instead.")
+            if kw.arg == "verify" and isinstance(kw.value, ast.Constant) and kw.value.value is False:
+                self._add(node, "high", "security", "ssl-verify-disabled",
+                          "verify=False disables TLS certificate checks and allows man-in-the-middle attacks.")
         self._check_os_system(node)
         self._check_debugger(node)
         self._check_deserialization(node)

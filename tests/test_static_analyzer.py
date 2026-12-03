@@ -134,6 +134,11 @@ def test_debugger_call(call):
     assert rules(f"{call}\n") == ["debugger-call"]
 
 
+def test_ssl_verify_disabled():
+    assert rules("import requests\nrequests.get(u, timeout=5, verify=False)\n") == ["ssl-verify-disabled"]
+    assert rules("import requests\nrequests.get(u, timeout=5, verify=True)\n") == []
+
+
 ALL_RULES_SAMPLE = """
 from os.path import *
 import os, pickle, hashlib, requests, subprocess
@@ -148,7 +153,7 @@ def f(x=[]):
     except Exception:
         pass
     subprocess.run(x, shell=True); os.system(x); pickle.loads(x)
-    hashlib.md5(x); requests.get(x); breakpoint()
+    hashlib.md5(x); requests.get(x, verify=False); breakpoint()
     return x == None
 """
 
