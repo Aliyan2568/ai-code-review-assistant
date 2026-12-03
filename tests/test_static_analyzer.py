@@ -139,9 +139,14 @@ def test_ssl_verify_disabled():
     assert rules("import requests\nrequests.get(u, timeout=5, verify=True)\n") == []
 
 
+def test_insecure_tempfile():
+    assert rules("import tempfile\ntempfile.mktemp()\n") == ["insecure-tempfile"]
+    assert rules("import tempfile\ntempfile.mkstemp()\n") == []
+
+
 ALL_RULES_SAMPLE = """
 from os.path import *
-import os, pickle, hashlib, requests, subprocess
+import os, pickle, hashlib, requests, subprocess, tempfile
 API_KEY = "abc"
 def f(x=[]):
     try:
@@ -154,6 +159,7 @@ def f(x=[]):
         pass
     subprocess.run(x, shell=True); os.system(x); pickle.loads(x)
     hashlib.md5(x); requests.get(x, verify=False); breakpoint()
+    tempfile.mktemp()
     return x == None
 """
 

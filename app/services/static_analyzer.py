@@ -20,6 +20,7 @@ RULES: dict[str, tuple[str, str, str]] = {
     "os-system": ("high", "security", "os.system() / os.popen() shell commands"),
     "unsafe-deserialization": ("high", "security", "pickle.load(s) or yaml.load without a Loader"),
     "weak-hash": ("medium", "security", "hashlib MD5 or SHA-1"),
+    "insecure-tempfile": ("medium", "security", "tempfile.mktemp(), which is open to race conditions"),
     "request-without-timeout": ("medium", "bug", "requests call with no timeout"),
     "ssl-verify-disabled": ("high", "security", "verify=False turns off TLS certificate checks"),
     "debugger-call": ("medium", "bug", "Leftover breakpoint() / pdb.set_trace()"),
@@ -78,6 +79,7 @@ class _Visitor(ast.NodeVisitor):
                 self._add(node, "high", "security", "ssl-verify-disabled",
                           "verify=False disables TLS certificate checks and allows man-in-the-middle attacks.")
         self._check_os_system(node)
+        self._check_tempfile(node)
         self._check_debugger(node)
         self._check_deserialization(node)
         self._check_weak_hash(node)
@@ -91,6 +93,14 @@ class _Visitor(ast.NodeVisitor):
             self._add(node, "high", "security", "os-system",
                       f"os.{func.attr}() runs a shell command and is open to injection; "
                       "use subprocess.run with a list of arguments.")
+
+    def _check_tempfile(self, node: ast.Call) -> None:
+        func = node.func
+        if (isinstance(func, ast.Attribute) and func.attr == "mktemp"
+                and isinstance(func.value, ast.Name) and func.value.id == "tempfile"):
+            self._add(node, "medium", "security", "insecure-tempfile",
+                      "tempfile.mktemp() returns a name another process can grab first; "
+                      "use tempfile.mkstemp() or NamedTemporaryFile instead.")
 
     def _check_debugger(self, node: ast.Call) -> None:
         func = node.func
