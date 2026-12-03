@@ -3,7 +3,7 @@
 ![Tests](https://github.com/Aliyan2568/ai-code-review-assistant/actions/workflows/tests.yml/badge.svg)
 
 A FastAPI service that reviews Python code for bugs, security issues, and inefficiencies.
-It combines a rule-based static analyzer (built on Python's `ast` module — code is parsed, never executed)
+It combines a rule-based static analyzer (built on Python's `ast` module code is parsed, never executed)
 with an AI review powered by Groq, and stores review history in PostgreSQL.
 
 ## Features
@@ -12,7 +12,7 @@ with an AI review powered by Groq, and stores review history in PostgreSQL.
   `== None` comparisons, hardcoded secrets, unsafe `pickle`/`yaml` deserialization,
   weak hashes (MD5/SHA-1), `requests` calls without a timeout, `os.system`/`os.popen`,
   `except Exception: pass`, syntax errors
-- **AI review** via Groq (optional — static results are still returned if the AI is disabled or fails)
+- **AI review** via Groq (optional: static results are still returned if the AI is disabled or fails)
 - **Web UI** at `/ui` for running reviews and browsing history
 - **Review history** saved to PostgreSQL, with listing, detail, delete, and aggregate stats
 
