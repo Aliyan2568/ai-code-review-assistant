@@ -85,6 +85,7 @@ Data is kept in the `pgdata` volume — `docker compose down -v` deletes it.
 | POST | `/analyze` | Static analysis only (no AI, nothing saved) |
 | POST | `/review` | Static + AI review, saved to history |
 | POST | `/review/file` | Same as `/review`, but upload a `.py` file (multipart form field `file`) |
+| POST | `/review/diff` | Review a unified diff: only issues on added lines. Send `{"diff": ..., "files": {path: new content}}`; new files are rebuilt from the diff |
 | GET | `/reviews` | List saved reviews (`limit`, `offset`, `filename`, `min_severity`) |
 | GET | `/reviews/stats` | Totals by severity and most common rules |
 | GET | `/reviews/{id}` | Full review with code and issues |

@@ -46,6 +46,28 @@ class ReviewResponse(AnalyzeResponse):
     ai_summary: str | None = None
 
 
+MAX_DIFF_LENGTH = 500_000
+
+
+class DiffRequest(BaseModel):
+    diff: str = Field(..., min_length=1, max_length=MAX_DIFF_LENGTH, description="Unified diff (git diff output)")
+    files: dict[str, str] = Field(
+        default_factory=dict,
+        description="New content of modified files, keyed by path as it appears in the diff",
+    )
+
+
+class DiffFileReview(BaseModel):
+    filename: str
+    changed_lines: list[int]
+    review: ReviewResponse
+
+
+class DiffReviewResponse(BaseModel):
+    files: list[DiffFileReview]
+    skipped: list[str] = Field(default_factory=list, description="Changed .py files that could not be reviewed (no content)")
+
+
 class ReviewListItem(BaseModel):
     """One row in the review history (no code or issues)."""
 

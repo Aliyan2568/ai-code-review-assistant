@@ -10,8 +10,21 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.review import MAX_CODE_LENGTH, CodeRequest, Severity, ReviewDetail, ReviewListItem, ReviewResponse, ReviewStats, summarize
+from app.schemas.review import (
+    MAX_CODE_LENGTH,
+    CodeRequest,
+    DiffFileReview,
+    DiffRequest,
+    DiffReviewResponse,
+    ReviewDetail,
+    ReviewListItem,
+    ReviewResponse,
+    ReviewStats,
+    Severity,
+    summarize,
+)
 from app.services import ai_reviewer, review_store
+from app.services.diff_parser import parse_diff
 from app.services.report import review_to_markdown
 from app.services.static_analyzer import analyze_code
 from app.utils.logger import get_logger
@@ -20,8 +33,12 @@ router = APIRouter(tags=["Review"])
 logger = get_logger(__name__)
 
 
-def run_review(code: str, filename: str | None, db: Session) -> ReviewResponse:
-    """Static + AI review of `code`, saved to history."""
+def run_review(code: str, filename: str | None, db: Session, only_lines: set[int] | None = None) -> ReviewResponse:
+    """Static + AI review of `code`, saved to history.
+
+    With `only_lines`, issues on other lines are dropped (used for diff reviews);
+    issues without a line number are kept.
+    """
     static_issues = analyze_code(code)
     issues = list(static_issues)
     ai_summary = None
@@ -39,6 +56,8 @@ def run_review(code: str, filename: str | None, db: Session) -> ReviewResponse:
         except ai_reviewer.AIReviewError:
             ai_status = "failed"
 
+    if only_lines is not None:
+        issues = [i for i in issues if i.line is None or i.line in only_lines]
     issues.sort(key=lambda i: (i.line or 0, i.rule))
     summary = summarize(issues)
 
@@ -82,6 +101,35 @@ def review_file(file: UploadFile = File(..., description="A .py file"), db: Sess
         )
 
     return run_review(code, filename[:255], db)
+
+
+def review_diff_files(diff: str, contents: dict[str, str], db: Session) -> DiffReviewResponse:
+    """Review every changed .py file in `diff`, reporting only issues on added lines.
+
+    A file's full new content comes from `contents`, or is rebuilt from the diff
+    for newly created files. Files without content are listed in `skipped`.
+    """
+    reviewed: list[DiffFileReview] = []
+    skipped: list[str] = []
+    for file_diff in parse_diff(diff):
+        if file_diff.is_deleted or not file_diff.path.endswith(".py") or not file_diff.added_lines:
+            continue
+        code = contents.get(file_diff.path) or file_diff.new_content
+        if not code or not code.strip() or len(code) > MAX_CODE_LENGTH:
+            skipped.append(file_diff.path)
+            continue
+        result = run_review(code, file_diff.path[-255:], db, only_lines=file_diff.added_lines)
+        reviewed.append(DiffFileReview(filename=file_diff.path, changed_lines=sorted(file_diff.added_lines), review=result))
+    return DiffReviewResponse(files=reviewed, skipped=skipped)
+
+
+@router.post("/review/diff", response_model=DiffReviewResponse)
+def review_diff(request: DiffRequest, db: Session = Depends(get_db)) -> DiffReviewResponse:
+    """Review a unified diff. Pass the new version of modified files in `files`
+    (path -> content); new files are rebuilt from the diff itself."""
+    if not parse_diff(request.diff):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No file changes found in diff")
+    return review_diff_files(request.diff, request.files, db)
 
 
 @router.get("/reviews", response_model=list[ReviewListItem])
