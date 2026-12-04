@@ -110,6 +110,16 @@ If `API_KEY` is set, add `-H "X-API-Key: <secret>"` to every request except `/`,
 
 The AI-backed endpoints (`/review`, `/review/file`, `/review/diff`, `/review/pr`) are limited to `RATE_LIMIT_PER_MINUTE` requests per client IP (default 10, `0` turns it off) and return `429` with a `Retry-After` header when exceeded.
 
+### Silencing a rule
+
+Add a `# noqa` comment to a line to hide every issue on it, or name the rules to hide only those:
+
+```python
+data = pickle.loads(blob)  # noqa: unsafe-deserialization
+```
+
+Rule ids are listed by `GET /rules`. Codes from other tools (e.g. `# noqa: F401`) do not silence this analyzer's rules.
+
 ## Tests
 
 ```bash

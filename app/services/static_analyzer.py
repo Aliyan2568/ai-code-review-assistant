@@ -1,11 +1,14 @@
 import ast
+import io
 import re
+import tokenize
 
 from app.schemas.review import Issue
 
 SECRET_NAME = re.compile(r"(password|passwd|secret|api_?key|token)", re.IGNORECASE)
 DANGEROUS_CALLS = {"eval", "exec"}
 WEAK_HASHES = {"md5", "sha1"}
+NOQA = re.compile(r"#\s*noqa\b(?::\s*(?P<rules>[\w\-]+(?:\s*,\s*[\w\-]+)*))?", re.IGNORECASE)
 HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "request"}
 
 # rule -> (severity, category, description); served by GET /rules.
@@ -174,4 +177,40 @@ def analyze_code(code: str) -> list[Issue]:
 
     visitor = _Visitor()
     visitor.visit(tree)
-    return sorted(visitor.issues, key=lambda i: (i.line or 0, i.rule))
+    return sorted(apply_suppressions(visitor.issues, code), key=lambda i: (i.line or 0, i.rule))
+
+
+def find_suppressions(code: str) -> dict[int, set[str] | None]:
+    """Map line number -> rules silenced by a `# noqa` comment on that line.
+
+    `# noqa` alone silences every rule (value None); `# noqa: eval-usage, shell-true`
+    silences only those rules. Only real comments count, not text inside strings.
+    """
+    found: dict[int, set[str] | None] = {}
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(code).readline):
+            if token.type != tokenize.COMMENT:
+                continue
+            match = NOQA.search(token.string)
+            if not match:
+                continue
+            rules = match.group("rules")
+            found[token.start[0]] = {r.strip().lower() for r in rules.split(",")} if rules else None
+    except (tokenize.TokenError, SyntaxError):
+        pass  # keep what was found before the error
+    return found
+
+
+def apply_suppressions(issues: list[Issue], code: str) -> list[Issue]:
+    """Drop issues silenced by `# noqa` comments. Issues without a line are kept."""
+    suppressed = find_suppressions(code)
+    if not suppressed:
+        return issues
+    kept = []
+    for issue in issues:
+        if issue.line in suppressed:
+            rules = suppressed[issue.line]
+            if rules is None or issue.rule.lower() in rules:
+                continue
+        kept.append(issue)
+    return kept

@@ -29,7 +29,7 @@ from app.schemas.review import (
 from app.services import ai_reviewer, github_client, review_store
 from app.services.diff_parser import parse_diff
 from app.services.report import review_to_markdown
-from app.services.static_analyzer import analyze_code
+from app.services.static_analyzer import analyze_code, apply_suppressions
 from app.utils.logger import get_logger
 
 router = APIRouter(tags=["Review"])
@@ -52,7 +52,7 @@ def run_review(code: str, filename: str | None, db: Session, only_lines: set[int
     else:
         try:
             ai_summary, ai_issues = ai_reviewer.review_with_ai(code, static_issues)
-            issues += ai_issues
+            issues += apply_suppressions(ai_issues, code)
             ai_status = "ok"
         except ai_reviewer.AIReviewDisabled:
             ai_status = "disabled"
