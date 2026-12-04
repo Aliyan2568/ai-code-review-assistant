@@ -16,6 +16,8 @@ from app.schemas.review import (
     DiffFileReview,
     DiffRequest,
     DiffReviewResponse,
+    PullRequestReviewRequest,
+    PullRequestReviewResponse,
     ReviewDetail,
     ReviewListItem,
     ReviewResponse,
@@ -23,7 +25,7 @@ from app.schemas.review import (
     Severity,
     summarize,
 )
-from app.services import ai_reviewer, review_store
+from app.services import ai_reviewer, github_client, review_store
 from app.services.diff_parser import parse_diff
 from app.services.report import review_to_markdown
 from app.services.static_analyzer import analyze_code
@@ -130,6 +132,23 @@ def review_diff(request: DiffRequest, db: Session = Depends(get_db)) -> DiffRevi
     if not parse_diff(request.diff):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No file changes found in diff")
     return review_diff_files(request.diff, request.files, db)
+
+
+@router.post("/review/pr", response_model=PullRequestReviewResponse)
+def review_pull_request(request: PullRequestReviewRequest, db: Session = Depends(get_db)) -> PullRequestReviewResponse:
+    """Review the changed lines of a GitHub pull request."""
+    try:
+        changes = github_client.fetch_pull_request(request.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except github_client.GitHubNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except github_client.GitHubError as exc:
+        logger.warning("GitHub fetch failed for %s: %s", request.url, exc)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+    result = review_diff_files(changes.diff, changes.files, db)
+    return PullRequestReviewResponse(url=request.url, title=changes.title, files=result.files, skipped=result.skipped)
 
 
 @router.get("/reviews", response_model=list[ReviewListItem])

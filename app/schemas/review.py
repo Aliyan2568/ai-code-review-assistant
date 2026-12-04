@@ -68,6 +68,15 @@ class DiffReviewResponse(BaseModel):
     skipped: list[str] = Field(default_factory=list, description="Changed .py files that could not be reviewed (no content)")
 
 
+class PullRequestReviewRequest(BaseModel):
+    url: str = Field(..., max_length=500, description="e.g. https://github.com/owner/repo/pull/123")
+
+
+class PullRequestReviewResponse(DiffReviewResponse):
+    url: str
+    title: str
+
+
 class ReviewListItem(BaseModel):
     """One row in the review history (no code or issues)."""
 
