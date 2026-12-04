@@ -13,3 +13,9 @@ def test_ui_has_diff_and_pr_modes_and_api_key(client):
     html = client.get("/ui").text
     for marker in ['data-mode="diff"', 'data-mode="pr"', "/review/diff", "/review/pr", "X-API-Key"]:
         assert marker in html
+
+
+def test_ui_has_history_filters_stats_and_actions(client):
+    html = client.get("/ui").text
+    for marker in ['id="history-filename"', 'id="history-severity"', "/reviews/stats", "/export", '"DELETE"']:
+        assert marker in html

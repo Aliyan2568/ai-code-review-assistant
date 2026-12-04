@@ -26,7 +26,7 @@
     h2 { margin: 0 0 12px; font-size: 16px; }
     textarea { width: 100%; min-height: 260px; font: 13px/1.45 ui-monospace, Consolas, monospace; padding: 10px;
       border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); resize: vertical; }
-    input[type=text] { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+    input[type=text], input[type=password], select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
     button { padding: 8px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
     button:disabled { opacity: .6; cursor: wait; }
@@ -50,6 +50,11 @@
     .hidden { display: none !important; }
     input.wide { flex: 1; min-width: 240px; }
     .file-review { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 8px; }
+    .history-filters { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+    .history-filters input, .history-filters select { width: 100%; }
+    .stats { margin-bottom: 8px; }
+    .actions { display: flex; gap: 8px; margin-top: 8px; }
+    button.danger { background: transparent; color: var(--high); border: 1px solid var(--border); }
     .file-review h3 { margin: 8px 0 0; font-size: 15px; font-family: ui-monospace, Consolas, monospace; }
   </style>
 </head>
@@ -99,6 +104,16 @@
 
   <section>
     <h2>History</h2>
+    <div id="stats" class="stats muted"></div>
+    <div class="history-filters">
+      <input type="text" id="history-filename" placeholder="Filter by filename" maxlength="255">
+      <select id="history-severity">
+        <option value="">Any severity</option>
+        <option value="high">Has high issues</option>
+        <option value="medium">Medium or worse</option>
+        <option value="low">Low or worse</option>
+      </select>
+    </div>
     <ul id="history" class="history"></ul>
   </section>
 </main>
@@ -242,11 +257,31 @@
     }
   }
 
+  async function loadStats() {
+    try {
+      const s = await api("/reviews/stats");
+      const top = s.top_rules.slice(0, 3).map((r) => `${r.rule} (${r.count})`).join(", ");
+      $("stats").textContent = `${s.total_reviews} reviews · ${s.issues.total} issues (${s.issues.high} high)` +
+        (top ? ` · most common: ${top}` : "");
+    } catch {
+      $("stats").textContent = "";
+    }
+  }
+
   async function loadHistory() {
     const list = $("history");
+    loadStats();
+    const params = new URLSearchParams({ limit: "20" });
+    const name = $("history-filename").value.trim();
+    const severity = $("history-severity").value;
+    if (name) params.set("filename", name);
+    if (severity) params.set("min_severity", severity);
     try {
-      const rows = await api("/reviews?limit=20");
-      if (!rows.length) return list.replaceChildren(el("li", { className: "muted", textContent: "No reviews yet." }));
+      const rows = await api(`/reviews?${params}`);
+      if (!rows.length) {
+        const empty = name || severity ? "No reviews match these filters." : "No reviews yet.";
+        return list.replaceChildren(el("li", { className: "muted", textContent: empty }));
+      }
       list.replaceChildren(...rows.map((r) => {
         const item = el("li", {},
           el("div", { textContent: `#${r.id} ${r.filename || "untitled"}` }),
@@ -269,11 +304,53 @@
       $("filename").value = data.filename || "";
       setBusy(false);
       renderResult(data);
+      $("result").append(reviewActions(id));
     } catch (err) {
       setBusy(false);
       showError(err.message);
     }
   }
+
+  function reviewActions(id) {
+    const exportBtn = el("button", { className: "secondary", textContent: "Export Markdown" });
+    exportBtn.addEventListener("click", () => exportReview(id));
+    const deleteBtn = el("button", { className: "danger", textContent: "Delete" });
+    deleteBtn.addEventListener("click", () => deleteReview(id));
+    return el("div", { className: "actions" }, exportBtn, deleteBtn);
+  }
+
+  async function exportReview(id) {
+    try {
+      const headers = {};
+      const key = $("api-key").value.trim();
+      if (key) headers["X-API-Key"] = key;
+      const res = await fetch(`/reviews/${id}/export`, { headers });
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      const url = URL.createObjectURL(await res.blob());
+      el("a", { href: url, download: `review-${id}.md` }).click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  async function deleteReview(id) {
+    if (!confirm(`Delete review #${id}?`)) return;
+    try {
+      await api(`/reviews/${id}`, { method: "DELETE" });
+      $("result").replaceChildren(el("p", { className: "muted", textContent: `Review #${id} deleted.` }));
+      loadHistory();
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  let filterTimer;
+  $("history-filename").addEventListener("input", () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(loadHistory, 300);
+  });
+  $("history-severity").addEventListener("change", loadHistory);
 
   $("file").addEventListener("change", async (event) => {
     const file = event.target.files[0];
