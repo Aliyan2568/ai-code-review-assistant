@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
 
+    github_token: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:
