@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.rate_limit import rate_limit
 from app.schemas.review import (
     MAX_CODE_LENGTH,
     CodeRequest,
@@ -77,12 +78,12 @@ def run_review(code: str, filename: str | None, db: Session, only_lines: set[int
     return ReviewResponse(id=review_id, issues=issues, summary=summary, ai_status=ai_status, ai_summary=ai_summary)
 
 
-@router.post("/review", response_model=ReviewResponse)
+@router.post("/review", response_model=ReviewResponse, dependencies=[Depends(rate_limit)])
 def review(request: CodeRequest, db: Session = Depends(get_db)) -> ReviewResponse:
     return run_review(request.code, request.filename, db)
 
 
-@router.post("/review/file", response_model=ReviewResponse)
+@router.post("/review/file", response_model=ReviewResponse, dependencies=[Depends(rate_limit)])
 def review_file(file: UploadFile = File(..., description="A .py file"), db: Session = Depends(get_db)) -> ReviewResponse:
     filename = (file.filename or "").strip()
     if not filename.lower().endswith(".py"):
@@ -125,7 +126,7 @@ def review_diff_files(diff: str, contents: dict[str, str], db: Session) -> DiffR
     return DiffReviewResponse(files=reviewed, skipped=skipped)
 
 
-@router.post("/review/diff", response_model=DiffReviewResponse)
+@router.post("/review/diff", response_model=DiffReviewResponse, dependencies=[Depends(rate_limit)])
 def review_diff(request: DiffRequest, db: Session = Depends(get_db)) -> DiffReviewResponse:
     """Review a unified diff. Pass the new version of modified files in `files`
     (path -> content); new files are rebuilt from the diff itself."""
@@ -134,7 +135,7 @@ def review_diff(request: DiffRequest, db: Session = Depends(get_db)) -> DiffRevi
     return review_diff_files(request.diff, request.files, db)
 
 
-@router.post("/review/pr", response_model=PullRequestReviewResponse)
+@router.post("/review/pr", response_model=PullRequestReviewResponse, dependencies=[Depends(rate_limit)])
 def review_pull_request(request: PullRequestReviewRequest, db: Session = Depends(get_db)) -> PullRequestReviewResponse:
     """Review the changed lines of a GitHub pull request."""
     try:

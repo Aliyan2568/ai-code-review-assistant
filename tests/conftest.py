@@ -10,6 +10,14 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401  (registers tables on Base.metadata)
 from app.database import Base, get_db
 from app.main import app
+from app.rate_limit import limiter
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limit():
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 @pytest.fixture

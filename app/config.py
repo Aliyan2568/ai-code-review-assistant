@@ -19,6 +19,8 @@ class Settings(BaseSettings):
 
     github_token: str = ""
 
+    rate_limit_per_minute: int = 10  # review requests per client per minute; 0 = unlimited
+
     api_key: str = ""  # when set, clients must send it in the X-API-Key header
 
 

@@ -108,6 +108,8 @@ curl -X POST http://localhost:8000/review/file -F "file=@my_script.py"
 
 If `API_KEY` is set, add `-H "X-API-Key: <secret>"` to every request except `/`, `/health` and `/ui`.
 
+The AI-backed endpoints (`/review`, `/review/file`, `/review/diff`, `/review/pr`) are limited to `RATE_LIMIT_PER_MINUTE` requests per client IP (default 10, `0` turns it off) and return `429` with a `Retry-After` header when exceeded.
+
 ## Tests
 
 ```bash
