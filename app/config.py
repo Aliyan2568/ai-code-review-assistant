@@ -19,6 +19,8 @@ class Settings(BaseSettings):
 
     github_token: str = ""
 
+    api_key: str = ""  # when set, clients must send it in the X-API-Key header
+
 
 @lru_cache
 def get_settings() -> Settings:

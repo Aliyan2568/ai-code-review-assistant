@@ -32,6 +32,8 @@ GROQ_API_KEY=<your-groq-api-key>   # leave empty to disable AI review
 # Optional
 GROQ_MODEL=llama-3.3-70b-versatile
 LOG_LEVEL=INFO
+GITHUB_TOKEN=<token>   # for /review/pr on private repos or a higher rate limit
+API_KEY=<secret>       # require an X-API-Key header on all review endpoints
 ```
 
 The app runs database migrations (Alembic) automatically on startup.
@@ -103,6 +105,8 @@ curl -X POST http://localhost:8000/review \
 # or upload a file
 curl -X POST http://localhost:8000/review/file -F "file=@my_script.py"
 ```
+
+If `API_KEY` is set, add `-H "X-API-Key: <secret>"` to every request except `/`, `/health` and `/ui`.
 
 ## Tests
 

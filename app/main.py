@@ -6,10 +6,11 @@ Run with:  uvicorn app.main:app --reload
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import FileResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.auth import require_api_key
 from app.config import get_settings
 from app.database import init_db
 from app.routes import analyze, health, review
@@ -43,8 +44,9 @@ app = FastAPI(
 )
 
 app.include_router(health.router)
-app.include_router(analyze.router)
-app.include_router(review.router)
+protected = [Depends(require_api_key)]
+app.include_router(analyze.router, dependencies=protected)
+app.include_router(review.router, dependencies=protected)
 
 
 @app.get("/", tags=["Root"])
