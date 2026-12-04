@@ -44,21 +44,51 @@
     ul.history { list-style: none; margin: 0; padding: 0; }
     ul.history li { padding: 8px; border-bottom: 1px solid var(--border); cursor: pointer; }
     ul.history li:hover { background: var(--bg); }
+    .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+    .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--border); font-weight: 500; }
+    .tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .hidden { display: none !important; }
+    input.wide { flex: 1; min-width: 240px; }
+    .file-review { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 8px; }
+    .file-review h3 { margin: 8px 0 0; font-size: 15px; font-family: ui-monospace, Consolas, monospace; }
   </style>
 </head>
 <body>
 <header>
   <h1>AI Code Review Assistant</h1>
   <a href="/docs">API docs</a>
+  <span class="muted" style="margin-left:16px">
+    <label>API key <input type="password" id="api-key" placeholder="only if the server sets API_KEY" autocomplete="off"></label>
+  </span>
 </header>
 <main>
   <section>
     <h2>Review Python code</h2>
-    <textarea id="code" spellcheck="false" placeholder="Paste Python code here, or choose a .py file below"></textarea>
-    <div class="row">
-      <input type="text" id="filename" placeholder="filename (optional)" maxlength="255">
-      <input type="file" id="file" accept=".py">
+    <div class="tabs" role="tablist">
+      <button data-mode="code" class="active">Code</button>
+      <button data-mode="diff">Diff</button>
+      <button data-mode="pr">Pull request</button>
     </div>
+
+    <div data-panel="code">
+      <textarea id="code" spellcheck="false" placeholder="Paste Python code here, or choose a .py file below"></textarea>
+      <div class="row">
+        <input type="text" id="filename" placeholder="filename (optional)" maxlength="255">
+        <input type="file" id="file" accept=".py">
+      </div>
+    </div>
+
+    <div data-panel="diff" class="hidden">
+      <textarea id="diff" spellcheck="false" placeholder="Paste a unified diff (git diff output). Only issues on added lines are reported. New files are reviewed from the diff; modified files need their full new content, so use the Pull request tab for those."></textarea>
+    </div>
+
+    <div data-panel="pr" class="hidden">
+      <div class="row">
+        <input type="text" id="pr-url" class="wide" placeholder="https://github.com/owner/repo/pull/123" maxlength="500">
+      </div>
+      <p class="muted">Reviews the lines the pull request changes. Private repositories need GITHUB_TOKEN on the server.</p>
+    </div>
+
     <div class="row">
       <button id="review-btn">Review</button>
       <button id="analyze-btn" class="secondary" title="Static analysis only, not saved">Quick check</button>
@@ -83,8 +113,13 @@
     return node;
   }
 
-  async function api(path, options) {
-    const res = await fetch(path, options);
+  let mode = "code";
+
+  async function api(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    const key = $("api-key").value.trim();
+    if (key) headers["X-API-Key"] = key;
+    const res = await fetch(path, { ...options, headers });
     const body = res.status === 204 ? null : await res.json().catch(() => null);
     if (!res.ok) {
       const detail = body && body.detail;
@@ -105,7 +140,7 @@
     $("status").textContent = message;
   }
 
-  function renderResult(data) {
+  function reviewNodes(data) {
     const s = data.summary;
     const parts = [
       el("div", { className: "summary" },
@@ -138,7 +173,54 @@
     } else {
       parts.push(el("p", { textContent: "No issues found." }));
     }
+    return parts;
+  }
+
+  function renderResult(data) {
+    $("result").replaceChildren(...reviewNodes(data));
+  }
+
+  function renderFiles(data) {
+    const parts = [];
+    if (data.title) parts.push(el("p", {}, el("strong", { textContent: data.title })));
+    if (!data.files.length) parts.push(el("p", { textContent: "No changed Python lines to review." }));
+    for (const f of data.files) {
+      parts.push(el("div", { className: "file-review" },
+        el("h3", { textContent: f.filename }),
+        el("div", { className: "muted", textContent: `${f.changed_lines.length} changed line${f.changed_lines.length === 1 ? "" : "s"}` }),
+        ...reviewNodes(f.review)));
+    }
+    if (data.skipped.length) {
+      parts.push(el("p", { className: "muted", textContent: `Skipped (no file content): ${data.skipped.join(", ")}` }));
+    }
     $("result").replaceChildren(...parts);
+  }
+
+  function setMode(next) {
+    mode = next;
+    for (const b of document.querySelectorAll(".tabs button")) b.classList.toggle("active", b.dataset.mode === mode);
+    for (const p of document.querySelectorAll("[data-panel]")) p.classList.toggle("hidden", p.dataset.panel !== mode);
+    $("analyze-btn").classList.toggle("hidden", mode !== "code");
+  }
+
+  async function submitChanges() {
+    const isPr = mode === "pr";
+    const value = (isPr ? $("pr-url") : $("diff")).value.trim();
+    if (!value) return showError(isPr ? "Enter a pull request URL first." : "Paste a diff first.");
+    setBusy(true, isPr ? "Fetching the pull request and reviewing…" : "Reviewing the diff…");
+    try {
+      const data = await api(isPr ? "/review/pr" : "/review/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(isPr ? { url: value } : { diff: value }),
+      });
+      setBusy(false);
+      renderFiles(data);
+      loadHistory();
+    } catch (err) {
+      setBusy(false);
+      showError(err.message);
+    }
   }
 
   async function submit(path) {
@@ -182,6 +264,7 @@
     setBusy(true, `Loading review #${id}…`);
     try {
       const data = await api(`/reviews/${id}`);
+      setMode("code");
       $("code").value = data.code;
       $("filename").value = data.filename || "";
       setBusy(false);
@@ -198,7 +281,13 @@
     $("code").value = await file.text();
     $("filename").value = file.name;
   });
-  $("review-btn").addEventListener("click", () => submit("/review"));
+  $("review-btn").addEventListener("click", () => (mode === "code" ? submit("/review") : submitChanges()));
+  for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => setMode(b.dataset.mode));
+  $("api-key").value = localStorage.getItem("apiKey") || "";
+  $("api-key").addEventListener("change", () => {
+    localStorage.setItem("apiKey", $("api-key").value.trim());
+    loadHistory();
+  });
   $("analyze-btn").addEventListener("click", () => submit("/analyze"));
 
   loadHistory();

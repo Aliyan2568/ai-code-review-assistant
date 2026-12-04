@@ -7,3 +7,9 @@ def test_ui_page_is_served(client):
 
 def test_root_points_to_ui(client):
     assert "/ui" in client.get("/").json()["message"]
+
+
+def test_ui_has_diff_and_pr_modes_and_api_key(client):
+    html = client.get("/ui").text
+    for marker in ['data-mode="diff"', 'data-mode="pr"', "/review/diff", "/review/pr", "X-API-Key"]:
+        assert marker in html
