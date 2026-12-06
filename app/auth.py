@@ -12,10 +12,10 @@ api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False, description="R
 
 
 def require_api_key(provided: str | None = Security(api_key_header)) -> None:
-    expected = get_settings().api_key
-    if not expected:
+    expect = get_settings().api_key
+    if not expect:
         return
-    if not provided or not secrets.compare_digest(provided.encode(), expected.encode()):
+    if not provided or not secrets.compare_digest(provided.encode(), expect.encode()):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing or invalid API key",
