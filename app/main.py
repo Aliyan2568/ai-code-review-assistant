@@ -1,8 +1,3 @@
-"""FastAPI application entry point.
-
-Run with:  uvicorn app.main:app --reload
-"""
-
 from contextlib import asynccontextmanager
 from pathlib import Path
 
