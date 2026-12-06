@@ -1,8 +1,4 @@
-"""Optional API key protection.
-
-When API_KEY is set, every analysis/review endpoint requires the header
-`X-API-Key: <key>`. When it is empty (the default), the API is open, which is
-convenient for local development. /health, / and /ui are always public.
+"""API key protection.
 """
 
 import secrets
