@@ -1,5 +1,3 @@
-"""Database engine, session factory, and the FastAPI session dependency."""
-
 from collections.abc import Generator
 from pathlib import Path
 
