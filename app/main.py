@@ -46,7 +46,10 @@ app.include_router(review.router, dependencies=protected)
 
 @app.get("/", tags=["Root"])
 def root():
-    return {"message": f"{settings.app_name} is running. Visit /ui for the web UI or /docs for the API docs."}
+    return {
+        "message": f"{settings.app_name} is running. Visit /ui for the web UI or /docs for the API docs.",
+        "version": app.version,
+    }
 
 
 @app.get("/ui", include_in_schema=False)
