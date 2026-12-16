@@ -1,5 +1,4 @@
-"""API key protection.
-"""
+"""Optional API key protection via the X-API-Key header."""
 
 import secrets
 
