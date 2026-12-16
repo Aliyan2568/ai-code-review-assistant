@@ -17,6 +17,7 @@ def save_review(
     ai_status: str,
     ai_summary: str | None,
 ) -> Review:
+    """Persist a review with its issues and return the saved row."""
     review = Review(
         code=code,
         filename=filename,
