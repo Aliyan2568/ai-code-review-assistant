@@ -4,7 +4,7 @@ from app.schemas.review import ReviewDetail
 
 
 def _cell(text: str) -> str:
-    return text.replace("|", "\|").replace("\n", " ")
+    return text.replace("|", "\\|").replace("\n", " ")
 
 
 def review_to_markdown(review: ReviewDetail) -> str:
