@@ -1,8 +1,7 @@
 """In-memory rate limiting for the endpoints that call the AI model.
 
-Each client IP address may make
-RATE_LIMIT_PER_MINUTE review requests in any 60-second window. Set it to 0 to
-turn limiting off. The counters live in this process only, which is enough for
+Each client IP address may make RATE_LIMIT_PER_MINUTE review requests in any
+60-second window. Set it to 0 to turn limiting off. The counters live in this process only, which is enough for
 a single uvicorn worker; run several workers and each keeps its own count.
 """
 
