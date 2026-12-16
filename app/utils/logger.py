@@ -11,4 +11,5 @@ def setup_logging(level: str = "INFO") -> None:
 
 
 def get_logger(name: str) -> logging.Logger:
+    """Return a module logger that uses the shared format."""
     return logging.getLogger(name)
