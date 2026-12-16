@@ -8,3 +8,5 @@ venv/
 htmlcov/
 .vscode/
 .idea/
+*.log
+.DS_Store
