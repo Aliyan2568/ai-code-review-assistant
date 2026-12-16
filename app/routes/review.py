@@ -99,7 +99,7 @@ def review_file(file: UploadFile = File(..., description="A .py file"), db: Sess
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File is empty")
     if len(code) > MAX_CODE_LENGTH:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"File is larger than {MAX_CODE_LENGTH} characters",
         )
 
