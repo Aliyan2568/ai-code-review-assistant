@@ -1,3 +1,5 @@
+"""FastAPI application: startup, routers, health check and the web UI."""
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 
