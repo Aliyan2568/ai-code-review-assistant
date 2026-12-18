@@ -1,3 +1,5 @@
+"""SQLAlchemy engine, session factory and database initialisation (Alembic)."""
+
 from collections.abc import Generator
 from pathlib import Path
 
