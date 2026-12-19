@@ -36,6 +36,12 @@ GITHUB_TOKEN=<token>   # for /review/pr on private repos or a higher rate limit
 API_KEY=<secret>       # require an X-API-Key header on all review endpoints
 ```
 
+Create the database (skipped if it already exists):
+
+```bash
+python scripts/create_db.py
+```
+
 The app runs database migrations (Alembic) automatically on startup.
 
 ### Database migrations
