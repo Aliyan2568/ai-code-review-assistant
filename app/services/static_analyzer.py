@@ -1,3 +1,8 @@
+"""Rule-based static analyzer: parses Python code with ast (never runs it) and reports issues.
+
+Add new rules to the RULES registry so GET /rules lists them.
+"""
+
 import ast
 import io
 import re
