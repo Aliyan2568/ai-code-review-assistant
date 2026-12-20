@@ -1,3 +1,4 @@
+"""Shared pytest fixtures: in-memory SQLite session, test client and rate-limit reset."""
 import os
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://user:pass@localhost:5432/test_db")
 
