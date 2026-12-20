@@ -1,3 +1,4 @@
+"""Tests that Alembic migrations match the models and upgrade/downgrade cleanly."""
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
