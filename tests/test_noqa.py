@@ -1,3 +1,4 @@
+"""Tests for '# noqa' suppression of static analyzer issues."""
 from unittest.mock import patch
 
 from app.schemas.review import Issue
