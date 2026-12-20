@@ -1,3 +1,4 @@
+"""Tests for optional X-API-Key authentication on API endpoints."""
 import pytest
 
 from app.config import get_settings
