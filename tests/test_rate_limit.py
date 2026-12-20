@@ -1,3 +1,4 @@
+"""Tests for the sliding-window rate limiter and its effect on AI review endpoints."""
 from unittest.mock import patch
 
 import pytest
