@@ -9,6 +9,8 @@ from app.database import Base
 
 
 class Review(Base):
+    """A stored code review: the submitted code, AI result and issue counts."""
+
     __tablename__ = "reviews"
 
     id: Mapped[int] = mapped_column(primary_key=True)
