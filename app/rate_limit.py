@@ -37,6 +37,7 @@ class RateLimiter:
             return None
 
     def reset(self) -> None:
+        """Forget all recorded hits (used by tests)."""
         with self._lock:
             self._hits.clear()
 
@@ -45,6 +46,7 @@ limiter = RateLimiter()
 
 
 def client_id(request: Request) -> str:
+    """Return the key used to rate-limit this request: the client IP."""
     # Keyed by IP, not by a client-supplied header, so the limit cannot be dodged.
     return request.client.host if request.client else "unknown"
 
