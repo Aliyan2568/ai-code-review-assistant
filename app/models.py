@@ -33,6 +33,8 @@ class Review(Base):
 
 
 class ReviewIssue(Base):
+    """A single issue found during a review, tied to its parent Review."""
+
     __tablename__ = "review_issues"
 
     id: Mapped[int] = mapped_column(primary_key=True)
