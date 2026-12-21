@@ -17,6 +17,8 @@ WINDOW_SECONDS = 60.0
 
 
 class RateLimiter:
+    """Thread-safe sliding-window limiter tracking request timestamps per client."""
+
     def __init__(self, clock=time.monotonic):
         self._clock = clock
         self._hits: dict[str, deque[float]] = defaultdict(deque)
